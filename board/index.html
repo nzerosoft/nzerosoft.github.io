@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>게시판 | nzerosoft</title>
+<meta name="description" content="nzerosoft의 공지와 게임 소식.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b4dd6'/%3E%3Cpath d='M9 24V9h4l7 9V9h4v15h-4l-7-9v9z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="head">
+  <div class="head-in">
+    <a class="brand" href="../index.html" aria-label="nzerosoft 홈">n<b>zero</b>soft</a>
+    <nav aria-label="주 메뉴">
+      <ul class="menu">
+        <li><a href="../index.html#about">회사 소개</a></li>
+        <li><a href="../games/index.html">게임</a></li>
+        <li><a href="index.html" aria-current="page">게시판</a></li>
+        <li><a href="../index.html#contact">문의</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="title">
+    <h1>게시판</h1>
+    <p>공지와 게임 소식을 올립니다.</p>
+  </div>
+  <div class="part board" id="board">
+    <noscript>게시판을 보려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+  </div>
+</main>
+
+<footer class="foot">
+  <span class="brand">n<b>zero</b>soft</span>
+  <span>© 2027 nzerosoft</span>
+</footer>
+
+<script src="posts.js"></script>
+<script>
+  // 글은 posts.js에 있습니다. 이 파일은 목록과 글 화면만 그립니다.
+  (() => {
+    const box = document.getElementById('board');
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+    const link = (href, cls, text) => { const a = el('a', cls, text); a.href = href; return a; };
+    const date = d => { const t = el('time', '', String(d).replaceAll('-', '.')); t.dateTime = d; return t; };
+
+    if (typeof POSTS === 'undefined') {
+      box.append(el('p', '', '글을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'));
+      return;
+    }
+
+    const wanted = new URLSearchParams(location.search).get('post');
+    if (wanted !== null) {
+      const post = POSTS.find(p => String(p.번호) === wanted);
+      if (!post) {
+        box.append(el('p', 'board-none', '없는 글이거나 지워진 글입니다.'), link('index.html', 'btn line', '목록으로'));
+        return;
+      }
+      document.title = post.제목 + ' | nzerosoft';
+      const art = el('article', 'post');
+      const top = el('header');
+      const meta = el('p', 'post-meta');
+      meta.append(el('span', 'kind', post.분류), date(post.날짜));
+      top.append(el('h2', '', post.제목), meta);
+      const body = el('div', 'post-body');
+      post.내용.trim().split(/\n\s*\n/).forEach(t => body.append(el('p', '', t)));
+      art.append(top, body, link('index.html', 'btn line', '목록으로'));
+      box.append(art);
+      return;
+    }
+
+    if (!POSTS.length) { box.append(el('p', '', '아직 올라온 글이 없습니다.')); return; }
+    const list = el('ul', 'posts');
+    [...POSTS].sort((a, b) => b.번호 - a.번호).forEach(p => {
+      const li = el('li'), a = link('index.html?post=' + p.번호, '');
+      a.append(el('span', 'kind', p.분류), el('span', 'posts-title', p.제목), date(p.날짜));
+      li.append(a); list.append(li);
+    });
+    box.append(list);
+  })();
+</script>
+</body>
+</html>

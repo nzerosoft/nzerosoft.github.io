@@ -1,0 +1,1267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>와장창 폐차장</title>
+<style>
+  :root{--panel:rgba(18,22,28,.72);--line:rgba(255,255,255,.14);--acc:#ffb020;--txt:#f4f1ea;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b2027;color:var(--txt);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px)}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  #topL{position:absolute;left:12px;top:12px;padding:8px 14px;min-width:150px}
+  #topC{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 18px;text-align:center}
+  #topR{position:absolute;right:12px;top:12px;padding:8px 14px;min-width:170px;text-align:right}
+  .lbl{font-size:12px;opacity:.7}
+  #score{font-size:28px;font-weight:800;letter-spacing:.5px}
+  #combo{font-size:14px;color:var(--acc);font-weight:700;min-height:18px}
+  #time{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
+  #time.low{color:#ff5544;animation:pulse .5s infinite alternate}
+  @keyframes pulse{to{transform:scale(1.12)}}
+  #bar{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px}
+  #barFill{height:100%;width:0;background:linear-gradient(90deg,#ffd24a,#ff6a2a,#e8261c);transition:width .15s}
+  #tools{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto}
+  .tool{position:relative;width:86px;height:78px;border-radius:14px;border:2px solid var(--line);background:var(--panel);
+    color:var(--txt);font:inherit;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+  .tool .ic{font-size:28px;line-height:1}
+  .tool .nm{font-size:13px;font-weight:700}
+  .tool .key{position:absolute;left:6px;top:4px;font-size:11px;opacity:.6}
+  .tool.on{border-color:var(--acc);box-shadow:0 0 0 2px rgba(255,176,32,.35) inset}
+  .tool .cd{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(0,0,0,.45)}
+  #restartBtn{position:absolute;right:12px;bottom:14px;pointer-events:auto;width:52px;height:52px;border-radius:50%;
+    border:2px solid var(--line);background:var(--panel);color:var(--txt);font-size:24px;cursor:pointer}
+  #hint{position:absolute;left:12px;bottom:14px;font-size:12px;opacity:.75;padding:8px 12px;max-width:260px;line-height:1.5}
+  #banner{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%) scale(.6);opacity:0;font-size:46px;font-weight:900;
+    color:#ffd24a;text-shadow:0 4px 0 #8a2a10,0 0 24px rgba(255,120,30,.6);transition:all .25s;white-space:nowrap;text-align:center}
+  #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #banner small{display:block;font-size:20px;color:#fff;text-shadow:0 2px 0 #000}
+  #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .ft{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-size:20px;color:#fff;
+    text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.6);animation:rise 1s ease-out forwards;white-space:nowrap}
+  .ft.big{font-size:28px;color:#ffd24a}
+  .ft.glass{color:#aee3ff}
+  @keyframes rise{0%{opacity:0;margin-top:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}
+    100%{opacity:0;margin-top:-70px;transform:translate(-50%,-50%) scale(1)}}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,12,16,.55);padding:16px}
+  .overlay.hide{display:none}
+  .card{max-width:460px;width:100%;padding:26px 24px;text-align:center}
+  .card h1{margin:0 0 4px;font-size:42px;font-weight:900;color:#ffd24a;text-shadow:0 4px 0 #8a2a10}
+  .card p{margin:6px 0;line-height:1.55}
+  .card ul{text-align:left;font-size:14px;line-height:1.7;padding-left:20px;margin:14px 0}
+  .card .big{font-size:40px;font-weight:900}
+  .btn{margin-top:14px;padding:14px 34px;font:inherit;font-size:20px;font-weight:800;border:0;border-radius:12px;
+    background:linear-gradient(#ffc03a,#f08a12);color:#2a1300;cursor:pointer;box-shadow:0 4px 0 #9a4a00}
+  .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #9a4a00}
+  kbd{background:rgba(255,255,255,.15);border-radius:4px;padding:0 5px;font-size:12px}
+  @media (max-width:640px){
+    #topL{min-width:0;padding:6px 10px}#score{font-size:20px}
+    #topR{min-width:0;max-width:118px;padding:6px 8px}#topR .lbl{font-size:10px}#time{font-size:26px}
+    #topC{padding:4px 12px}
+    .tool{width:72px;height:66px}.tool .ic{font-size:22px}.tool .nm{font-size:11px;white-space:nowrap}
+    #hint{display:none}
+    #banner{font-size:32px}
+    .card h1{font-size:32px}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="fx"></div>
+<div id="hud">
+  <div id="topL" class="panel"><div class="lbl">점수</div><div id="score">0</div><div id="combo"></div></div>
+  <div id="topC" class="panel"><div class="lbl">남은 시간</div><div id="time">60</div></div>
+  <div id="topR" class="panel">
+    <div class="lbl">최고 기록 <b id="best">0</b> · 폐차 <b id="wrecks">0</b>대</div>
+    <div class="lbl" style="margin-top:4px">파손도 <b id="wreckPct">0%</b></div>
+    <div id="bar"><div id="barFill"></div></div>
+  </div>
+  <div id="tools">
+    <button class="tool on" data-t="0"><span class="key">1</span><span class="ic">🔨</span><span class="nm">망치</span><span class="cd"></span></button>
+    <button class="tool" data-t="1"><span class="key">2</span><span class="ic">🧱</span><span class="nm">벽돌 던지기</span><span class="cd"></span></button>
+    <button class="tool" data-t="2"><span class="key">3</span><span class="ic">⚫</span><span class="nm">철구 낙하</span><span class="cd"></span></button>
+  </div>
+  <div id="hint" class="panel">클릭: 공격 (누르고 있으면 연타)<br>우클릭 드래그 · <kbd>A</kbd><kbd>D</kbd>: 회전 · 휠 · <kbd>W</kbd><kbd>S</kbd>: 확대<br><kbd>Space</kbd>: 공격 · <kbd>R</kbd>: 재시작</div>
+  <button id="restartBtn" title="재시작">↻</button>
+  <div id="banner"></div>
+</div>
+
+<div id="startOv" class="overlay">
+  <div class="card panel">
+    <h1>와장창 폐차장</h1>
+    <p>제한 시간 <b>60초</b> 안에 고철 자동차를 최대한 박살 내세요!<br>차를 완전히 부수면 <b>+500점</b>, <b>+8초</b>, 그리고 다음 차가 떨어집니다.</p>
+    <ul>
+      <li><b>클릭 / 탭</b>: 선택한 도구 사용 (마우스는 누르고 있으면 연타)</li>
+      <li><b>1 · 2 · 3</b> 또는 아래 버튼: 🔨 망치 · 🧱 벽돌 · ⚫ 철구</li>
+      <li><b>우클릭 드래그 · 한 손가락 드래그 · A/D · ←/→</b>: 시점 회전</li>
+      <li><b>마우스 휠 · 두 손가락 · W/S · ↑/↓</b>: 확대 / 축소</li>
+      <li>유리창, 문, 바퀴, 범퍼를 떼어내면 보너스! 연속 타격은 콤보 배율</li>
+    </ul>
+    <button id="startBtn" class="btn">시작하기</button>
+  </div>
+</div>
+<div id="overOv" class="overlay hide">
+  <div class="card panel">
+    <h1>시간 종료!</h1>
+    <p>최종 점수</p>
+    <div class="big" id="finalScore">0</div>
+    <p id="finalInfo"></p>
+    <p id="newBest" style="color:#ffd24a;font-weight:800"></p>
+    <button id="againBtn" class="btn">다시 하기</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hash = x => { const s = Math.sin(x) * 43758.5453; return s - Math.floor(s); };
+const G = 22;            // 중력
+const GAME_TIME = 60;
+const WRECK_GOAL = .8;   // 이 파손도에 도달하면 완파
+
+// ---------------- 렌더러 / 씬 ----------------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa9c9dc);
+scene.fog = new THREE.Fog(0xa9c9dc, 32, 85);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+
+scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x6a5840, 0.75));
+const sun = new THREE.DirectionalLight(0xfff0d8, 0.95);
+sun.position.set(8, 15, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 });
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+
+function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); }
+  t.anisotropy = 4;
+  return t;
+}
+
+// 바닥 (흙)
+const groundTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#86704f'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) {
+    const v = Math.random();
+    g.fillStyle = v < .5 ? 'rgba(60,45,30,.25)' : v < .85 ? 'rgba(170,145,105,.25)' : 'rgba(40,35,30,.4)';
+    const s = rand(1, 4); g.fillRect(rand(0, w), rand(0, h), s, s);
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = rand(0, w), y = rand(0, h), r = rand(20, 60);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(25,20,18,.45)'); gr.addColorStop(1, 'rgba(25,20,18,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+}, 24);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+// 작업장 콘크리트 패드
+const padTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#9a9a96'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5000; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.08)'; g.fillRect(rand(0, w), rand(0, h), 2, 2); }
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3;
+  for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(i * w / 4, 0); g.lineTo(i * w / 4, h); g.stroke(); g.beginPath(); g.moveTo(0, i * h / 4); g.lineTo(w, i * h / 4); g.stroke(); }
+  const s = 26;
+  for (let i = -s; i < w + s; i += s * 2) {
+    g.fillStyle = '#e8b923';
+    [[i, 0, 1], [i, h - s, 1], [0, i, 0], [w - s, i, 0]].forEach(([x, y, horiz]) => {
+      g.beginPath();
+      if (horiz) { g.moveTo(x, y); g.lineTo(x + s, y); g.lineTo(x + s * 2, y + s); g.lineTo(x + s, y + s); }
+      else { g.moveTo(x, y); g.lineTo(x + s, y + s); g.lineTo(x + s, y + s * 2); g.lineTo(x, y + s); }
+      g.fill();
+    });
+  }
+  g.fillStyle = 'rgba(30,30,30,.25)'; g.beginPath(); g.ellipse(w * .6, h * .45, 60, 40, .4, 0, 7); g.fill();
+});
+const pad = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshStandardMaterial({ map: padTex, roughness: .95 }));
+pad.rotation.x = -Math.PI / 2; pad.position.y = 0.005; pad.receiveShadow = true; scene.add(pad);
+
+// 배경 소품 (울타리, 타이어 더미, 압축 고철, 드럼통)
+(function props() {
+  const fenceMats = [0x8b6a4c, 0x6f7a80, 0x9a5a3a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .9, metalness: .2 }));
+  const R = 24, N = 40;
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(2 * Math.PI * R / N + .05, rand(2.4, 3), .12), fenceMats[i % 3]);
+    p.position.set(Math.sin(a) * R, 1.3, Math.cos(a) * R); p.rotation.y = a; p.castShadow = true; p.receiveShadow = true;
+    scene.add(p);
+  }
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: .9 });
+  const tireGeo = new THREE.TorusGeometry(.42, .17, 8, 18);
+  for (let k = 0; k < 7; k++) {
+    const a = rand(0, Math.PI * 2), r = rand(9, 19), x = Math.sin(a) * r, z = Math.cos(a) * r, n = 2 + (Math.random() * 4 | 0);
+    for (let j = 0; j < n; j++) {
+      const t = new THREE.Mesh(tireGeo, tireMat); t.rotation.x = Math.PI / 2;
+      t.position.set(x + rand(-.08, .08), .17 + j * .34, z + rand(-.08, .08)); t.castShadow = true; scene.add(t);
+    }
+  }
+  const cubeCols = [0x7a3b2e, 0x3d5a73, 0x6b6b3a, 0x5a4a6b, 0x8a7a5a, 0x2f4f3f];
+  for (let k = 0; k < 6; k++) {
+    const a = rand(0, Math.PI * 2), r = rand(11, 20), x = Math.sin(a) * r, z = Math.cos(a) * r;
+    const layers = 1 + (Math.random() * 3 | 0);
+    for (let j = 0; j < layers; j++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 1.4),
+        new THREE.MeshStandardMaterial({ color: cubeCols[(Math.random() * cubeCols.length) | 0], roughness: .8, metalness: .4 }));
+      b.position.set(x + rand(-.2, .2), .55 + j * 1.1, z + rand(-.2, .2)); b.rotation.y = a + rand(-.3, .3);
+      b.castShadow = b.receiveShadow = true; scene.add(b);
+    }
+  }
+  const barrelCols = [0x2a6fb0, 0xc0392b, 0x3e8e41, 0xd4a017];
+  for (let k = 0; k < 8; k++) {
+    const a = rand(0, Math.PI * 2), r = rand(8, 18);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 1, 14),
+      new THREE.MeshStandardMaterial({ color: barrelCols[k % 4], roughness: .6, metalness: .5 }));
+    b.position.set(Math.sin(a) * r, .5, Math.cos(a) * r); b.castShadow = true; scene.add(b);
+  }
+})();
+
+// ---------------- 오디오 (WebAudio 합성) ----------------
+let AC = null, master = null, noiseBuf = null;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.55;
+    const comp = AC.createDynamicsCompressor();
+    master.connect(comp); comp.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { AC = null; }
+}
+function nz(t0, dur, type, freq, q, gain) {
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = AC.createGain(); g.gain.setValueAtTime(Math.max(gain, .0002), t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t0, Math.random() * .5); src.stop(t0 + dur + .05);
+  return f;
+}
+function tn(t0, type, f0, f1, dur, gain) {
+  const o = AC.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t0 + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(gain, .0002), t0 + .006); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + .05);
+}
+let lastGlassSfx = 0, lastBounceSfx = 0;
+const sfx = {
+  ok: () => AC && AC.state === 'running',
+  thud(p) { if (!this.ok()) return; const t = AC.currentTime; tn(t, 'sine', 120 + rand(-15, 15), 38, .28 + .1 * p, .55 * p); nz(t, .2, 'lowpass', 500, .7, .5 * p); },
+  clang(p) {
+    if (!this.ok()) return; const t = AC.currentTime, base = rand(180, 320);
+    [1, 1.53, 2.37, 3.11, 4.47].forEach((m, i) => tn(t, 'triangle', base * m, base * m * .985, .2 + .35 * p / (i + 1), .1 * p / (1 + i * .5)));
+    nz(t, .1, 'bandpass', 2600, 1.4, .3 * p);
+  },
+  crunch(p) {
+    if (!this.ok()) return; const t = AC.currentTime;
+    for (let i = 0; i < 5; i++) nz(t + Math.random() * .07, .07 + Math.random() * .06, 'bandpass', rand(600, 2400), 2.2, .32 * p);
+    this.thud(p * .8);
+  },
+  glass() {
+    if (!this.ok()) return; const t = AC.currentTime; if (t - lastGlassSfx < .05) return; lastGlassSfx = t;
+    nz(t, .4, 'highpass', 3200, .7, .45);
+    for (let i = 0; i < 14; i++) { const f = rand(2500, 7000); tn(t + Math.random() * .45, 'sine', f, f * .97, rand(.06, .2), .05); }
+  },
+  crack() { if (!this.ok()) return; const t = AC.currentTime; nz(t, .07, 'highpass', 2200, 1, .5); tn(t, 'square', 1900, 700, .06, .04); },
+  whoosh() { if (!this.ok()) return; const t = AC.currentTime; const f = nz(t, .25, 'bandpass', 350, 1.6, .22); f.frequency.exponentialRampToValueAtTime(1800, t + .2); },
+  partOff() {
+    if (!this.ok()) return; const t = AC.currentTime; this.clang(.9);
+    const f = nz(t + .03, .45, 'bandpass', 1500, 3, .25); f.frequency.exponentialRampToValueAtTime(500, t + .45);
+  },
+  bounce(p) {
+    if (!this.ok()) return; const t = AC.currentTime; if (t - lastBounceSfx < .04) return; lastBounceSfx = t;
+    const f = rand(220, 520); tn(t, 'triangle', f, f * .8, .12, .12 * p); nz(t, .05, 'bandpass', 1200, 1.5, .08 * p);
+  },
+  tink() { if (!this.ok()) return; const t = AC.currentTime; if (t - lastBounceSfx < .03) return; lastBounceSfx = t; const f = rand(4000, 7000); tn(t, 'sine', f, f, .05, .025); },
+  boom() { if (!this.ok()) return; const t = AC.currentTime; tn(t, 'sine', 90, 28, .7, .9); nz(t, .6, 'lowpass', 900, .5, .7); this.crunch(1.3); },
+  tick() { if (!this.ok()) return; tn(AC.currentTime, 'square', 880, 880, .07, .06); },
+  fanfare() {
+    if (!this.ok()) return; const t = AC.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => { tn(t + i * .09, 'square', f, f, .18, .07); tn(t + i * .09, 'triangle', f / 2, f / 2, .2, .08); });
+  },
+  over() { if (!this.ok()) return; const t = AC.currentTime; [523, 440, 349, 262].forEach((f, i) => tn(t + i * .16, 'triangle', f, f * .98, .3, .12)); },
+  select() { if (!this.ok()) return; tn(AC.currentTime, 'sine', 660, 990, .08, .06); },
+};
+
+// ---------------- 파티클 ----------------
+const dotTex = canvasTex(64, 64, (g) => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+function makeParticles(max, color, size, additive, opacity, grav, lifeBase) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(max * 3); for (let i = 0; i < max; i++) pos[i * 3 + 1] = -999;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color, size, map: dotTex, transparent: true, opacity, depthWrite: false,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+  return { pts, pos, vel: new Float32Array(max * 3), life: new Float32Array(max), max, idx: 0, grav, lifeBase };
+}
+const sparks = makeParticles(500, 0xffb347, .11, true, 1, 14, .45);
+const dust = makeParticles(260, 0xb9a88c, .7, false, .45, -0.6, 1.2);
+function emit(sys, p, n, speed, dir) {
+  for (let k = 0; k < n; k++) {
+    const i = sys.idx; sys.idx = (sys.idx + 1) % sys.max;
+    sys.pos[i * 3] = p.x; sys.pos[i * 3 + 1] = p.y; sys.pos[i * 3 + 2] = p.z;
+    let vx = rand(-1, 1), vy = rand(-.2, 1), vz = rand(-1, 1);
+    if (dir) { vx += dir.x * 1.2; vy += dir.y * 1.2; vz += dir.z * 1.2; }
+    const s = speed * rand(.4, 1);
+    sys.vel[i * 3] = vx * s; sys.vel[i * 3 + 1] = vy * s; sys.vel[i * 3 + 2] = vz * s;
+    sys.life[i] = sys.lifeBase * rand(.6, 1.4);
+  }
+}
+function updateParticles(sys, dt) {
+  const { pos, vel, life } = sys;
+  for (let i = 0; i < sys.max; i++) {
+    if (life[i] <= 0) continue;
+    life[i] -= dt;
+    if (life[i] <= 0) { pos[i * 3 + 1] = -999; continue; }
+    vel[i * 3 + 1] -= sys.grav * dt;
+    const drag = sys.grav < 0 ? .96 : .995;
+    vel[i * 3] *= drag; vel[i * 3 + 2] *= drag;
+    pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+    if (pos[i * 3 + 1] < .02) { pos[i * 3 + 1] = .02; vel[i * 3 + 1] *= -.3; vel[i * 3] *= .6; vel[i * 3 + 2] *= .6; }
+  }
+  sys.pts.geometry.attributes.position.needsUpdate = true;
+}
+
+// ---------------- 공용 재질 ----------------
+const crackTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#bfe0f5'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1.6;
+  const cx = w * rand(.35, .65), cy = h * rand(.35, .65);
+  for (let i = 0; i < 16; i++) {
+    let a = i / 16 * Math.PI * 2 + rand(-.15, .15), x = cx, y = cy; g.beginPath(); g.moveTo(x, y);
+    for (let s = 0; s < 8; s++) { a += rand(-.3, .3); x += Math.cos(a) * 22; y += Math.sin(a) * 22; g.lineTo(x, y); }
+    g.stroke();
+  }
+  for (let r = 18; r < 140; r += rand(18, 32)) {
+    g.beginPath();
+    for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI * 2, rr = r * rand(.85, 1.15); i ? g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : g.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    g.stroke();
+  }
+});
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x8fc6e8, transparent: true, opacity: .5, roughness: .05, metalness: .3, side: THREE.DoubleSide });
+const crackedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: crackTex, transparent: true, opacity: .85, roughness: .2, metalness: .1, side: THREE.DoubleSide });
+const holeMat = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 1, side: THREE.DoubleSide });
+const shardMat = new THREE.MeshStandardMaterial({ color: 0xc8ecff, roughness: .1, metalness: .5, transparent: true, opacity: .85 });
+const shardGeo = new THREE.TetrahedronGeometry(.07);
+const tireMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: .9 });
+const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: .3, metalness: .85 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: .8, metalness: .2, vertexColors: true });
+const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdadde2, roughness: .25, metalness: .9 });
+const headMat = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffe9a8, emissiveIntensity: .6, roughness: .2 });
+const tailMat = new THREE.MeshStandardMaterial({ color: 0xd8261c, emissive: 0x8a0d08, emissiveIntensity: .7, roughness: .3 });
+const plateTex = canvasTex(256, 64, (g, w, h) => {
+  g.fillStyle = '#f2f2ec'; g.fillRect(0, 0, w, h); g.strokeStyle = '#222'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+  g.fillStyle = '#1a1a1a'; g.font = 'bold 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('고철 77', w / 2, h / 2 + 2);
+});
+const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: .5 });
+const chipGeo = new THREE.BoxGeometry(.09, .02, .07);
+
+// ---------------- 자동차 ----------------
+const CAR_COLORS = [0xd8452b, 0x2f7fd8, 0xe8b923, 0x3fa65a, 0x8e44ad, 0xe67e22, 0xe8ecef, 0x16a085, 0xc2185b];
+let carColorIdx = Math.floor(Math.random() * CAR_COLORS.length);
+let car = null;
+
+// 차체 윗면 높이 (후드/트렁크 경사)
+function topDrop(x, t) {
+  let d = 0;
+  if (x > 1.35) d += (x - 1.35) / 0.85 * 0.13;
+  if (x < -1.85) d += (-1.85 - x) / 0.35 * 0.06;
+  return d * t;
+}
+
+function addColorAttr(geo) {
+  const n = geo.attributes.position.count;
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+}
+function quadGeo(p0, p1, p2, p3) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...p0, ...p1, ...p2, ...p3]), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.computeVertexNormals();
+  return g;
+}
+
+function buildCar(color) {
+  const c = {
+    group: new THREE.Group(), parts: [], deformables: [], hitMeshes: [], color,
+    health: 2000, maxHealth: 2000, wreck: 0, wrecked: false, replaceAt: 0,
+    dropY: 0, dropV: 0, dropping: false, tiltY: 0, tiltX: 0, tiltZ: 0, wheels: [],
+  };
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: .38, metalness: .45, vertexColors: true });
+  c.paint = paint;
+  c.chipMat = new THREE.MeshStandardMaterial({ color, roughness: .4, metalness: .4 });
+  const G0 = c.group;
+
+  const deformable = (mesh) => {
+    addColorAttr(mesh.geometry);
+    mesh.userData.orig = mesh.geometry.attributes.position.array.slice();
+    mesh.userData.seed = Math.random() * 1000;
+    mesh.geometry.computeBoundingSphere(); mesh.geometry.computeBoundingBox();
+    c.deformables.push(mesh);
+    return mesh;
+  };
+  const shadow = (o) => { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+  const addPart = (obj, name, hp, points, extra) => {
+    const p = Object.assign({ obj, name, hp, maxHp: hp, points, alive: true, type: 'part' }, extra || {});
+    obj.traverse(m => { m.userData.part = p; });
+    c.parts.push(p); G0.add(obj);
+    return p;
+  };
+
+  // 차대 (메인 차체)
+  {
+    const g = new THREE.BoxGeometry(4.4, 0.62, 1.9, 22, 4, 10);
+    const a = g.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const x = a[i], y = a[i + 1], t = (y + .31) / .62;
+      a[i + 2] *= lerp(.975, .94, t);
+      a[i + 1] -= topDrop(x, t);
+      if (Math.abs(x) > 2.0 && y < 0) a[i + 1] += (Math.abs(x) - 2.0) * .35 * (1 - t);
+    }
+    g.computeVertexNormals();
+    const m = deformable(new THREE.Mesh(g, paint));
+    m.position.set(0, .67, 0); G0.add(shadow(m)); c.chassis = m;
+    // 하부 (어두운 바닥)
+    const under = new THREE.Mesh(new THREE.BoxGeometry(4.1, .12, 1.7), new THREE.MeshStandardMaterial({ color: 0x181a1d, roughness: 1 }));
+    under.position.set(0, .33, 0); G0.add(under);
+  }
+  // 캐빈 (지붕)
+  const CX = -0.25, CY0 = 0.98, CY1 = 1.6, CHL = 1.15, CHW = 0.86, SF = 0.6, SR = 0.82, SZ = 0.86;
+  {
+    const g = new THREE.BoxGeometry(CHL * 2, CY1 - CY0, CHW * 2, 12, 3, 8);
+    const a = g.attributes.position.array, hh = (CY1 - CY0) / 2;
+    for (let i = 0; i < a.length; i += 3) {
+      const t = (a[i + 1] + hh) / (2 * hh);
+      a[i] *= a[i] > 0 ? lerp(1, SF, t) : lerp(1, SR, t);
+      a[i + 2] *= lerp(1, SZ, t);
+    }
+    g.computeVertexNormals();
+    const m = deformable(new THREE.Mesh(g, paint));
+    m.position.set(CX, (CY0 + CY1) / 2, 0); G0.add(shadow(m)); c.cabin = m;
+  }
+  // 유리창
+  const cab = (face, u, v, off) => {
+    const zH = CHW * lerp(1, SZ, v), xF = CX + CHL * lerp(1, SF, v), xR = CX - CHL * lerp(1, SR, v), y = lerp(CY0, CY1, v);
+    off = off || .014;
+    if (face === 'L' || face === 'R') { const s = face === 'R' ? 1 : -1; return [lerp(xR, xF, u), y, s * (zH + off)]; }
+    if (face === 'F') return [xF + off, y, (u * 2 - 1) * zH];
+    return [xR - off, y, (u * 2 - 1) * zH];
+  };
+  const glassPart = (face, u0, u1, v0, v1, name) => {
+    const g = quadGeo(cab(face, u0, v0), cab(face, u1, v0), cab(face, u1, v1), cab(face, u0, v1));
+    const m = new THREE.Mesh(g, glassMat);
+    deformable(m);
+    addPart(m, name, 60, 80, { type: 'glass', cracked: false, corners: [cab(face, u0, v0), cab(face, u1, v0), cab(face, u1, v1), cab(face, u0, v1)] });
+  };
+  glassPart('F', .05, .95, .07, .93, '앞유리');
+  glassPart('B', .07, .93, .1, .9, '뒷유리');
+  for (const s of ['L', 'R']) {
+    glassPart(s, .54, .93, .1, .88, s === 'L' ? '왼쪽 앞창' : '오른쪽 앞창');
+    glassPart(s, .1, .49, .1, .88, s === 'L' ? '왼쪽 뒷창' : '오른쪽 뒷창');
+  }
+
+  // 후드
+  {
+    const g = new THREE.BoxGeometry(1.25, .05, 1.74, 8, 1, 8);
+    const a = g.attributes.position.array, X = 1.58;
+    for (let i = 0; i < a.length; i += 3) { a[i + 1] -= topDrop(a[i] + X, 1); a[i + 2] *= .97; }
+    g.computeVertexNormals();
+    const m = deformable(new THREE.Mesh(g, paint)); m.position.set(X, 1.0, 0);
+    addPart(shadow(m), '보닛', 200, 150);
+  }
+  // 트렁크
+  {
+    const g = new THREE.BoxGeometry(.72, .05, 1.74, 5, 1, 8);
+    const a = g.attributes.position.array, X = -1.78;
+    for (let i = 0; i < a.length; i += 3) { a[i + 1] -= topDrop(a[i] + X, 1); a[i + 2] *= .97; }
+    g.computeVertexNormals();
+    const m = deformable(new THREE.Mesh(g, paint)); m.position.set(X, 1.0, 0);
+    addPart(shadow(m), '트렁크', 170, 130);
+  }
+  // 문 4개
+  for (const s of [-1, 1]) for (const [x, nm] of [[.32, '앞문'], [-.78, '뒷문']]) {
+    const grp = new THREE.Group();
+    const g = new THREE.BoxGeometry(1.08, .5, .05, 7, 3, 1);
+    const m = deformable(new THREE.Mesh(g, paint)); grp.add(m);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(.18, .04, .04), chromeMat); h.position.set(-.3, .12, s * .04); grp.add(h);
+    grp.position.set(x, .71, s * .935);
+    addPart(shadow(grp), (s < 0 ? '왼쪽 ' : '오른쪽 ') + nm, 190, 150);
+  }
+  // 범퍼
+  for (const s of [1, -1]) {
+    const g = new THREE.BoxGeometry(.24, .26, 1.96, 2, 2, 10);
+    const m = deformable(new THREE.Mesh(g, darkMat)); m.position.set(s * 2.24, .5, 0);
+    addPart(shadow(m), s > 0 ? '앞 범퍼' : '뒷 범퍼', 150, 120);
+  }
+  // 그릴
+  {
+    const grp = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(.04, .16, .9), new THREE.MeshStandardMaterial({ color: 0x111316, roughness: .6, metalness: .5 }));
+    grp.add(base);
+    for (let i = -3; i <= 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .02, .86), chromeMat); b.position.y = i * .02; grp.add(b); }
+    grp.position.set(2.2, .78, 0);
+    addPart(grp, '그릴', 60, 60);
+  }
+  // 라이트
+  for (const z of [-.64, .64]) {
+    const h = new THREE.Mesh(new THREE.BoxGeometry(.07, .13, .38), headMat); h.position.set(2.19, .82, z);
+    addPart(h, '헤드라이트', 30, 60);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(.07, .14, .34), tailMat); t.position.set(-2.2, .85, z);
+    addPart(t, '테일램프', 30, 60);
+  }
+  // 사이드 미러
+  for (const s of [-1, 1]) {
+    const grp = new THREE.Group();
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.08, .05, .14), darkMat.clone()); arm.material.vertexColors = false; arm.position.z = s * .05; grp.add(arm);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(.16, .13, .1), paint.clone()); box.material.vertexColors = false; box.position.set(-.02, .03, s * .14); grp.add(box);
+    grp.position.set(.78, 1.04, s * .9);
+    addPart(shadow(grp), '사이드 미러', 25, 60);
+  }
+  // 스포일러
+  {
+    const grp = new THREE.Group();
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(.34, .04, 1.6), darkMat.clone()); wing.material.vertexColors = false; wing.position.y = .2; grp.add(wing);
+    for (const z of [-.55, .55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.08, .2, .05), wing.material); p.position.set(0, .1, z); grp.add(p); }
+    grp.position.set(-2.0, 1.0, 0);
+    addPart(shadow(grp), '스포일러', 90, 90);
+  }
+  // 번호판
+  for (const s of [1, -1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(.03, .14, .5), [plateMat, plateMat, chromeMat, chromeMat, chromeMat, chromeMat]);
+    p.position.set(s * 2.37, .52, 0); p.rotation.y = s > 0 ? 0 : Math.PI;
+    addPart(p, '번호판', 35, 50);
+  }
+  // 머플러
+  {
+    const e = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .3, 10), chromeMat);
+    e.rotation.z = Math.PI / 2; e.position.set(-2.25, .34, .55);
+    addPart(e, '머플러', 50, 50);
+  }
+  // 바퀴
+  const tireGeo = new THREE.CylinderGeometry(.38, .38, .28, 22);
+  const rimGeo = new THREE.CylinderGeometry(.23, .23, .3, 12);
+  const hubGeo = new THREE.CylinderGeometry(.07, .07, .32, 8);
+  let wi = 0;
+  for (const x of [1.42, -1.42]) for (const z of [-.86, .86]) {
+    const grp = new THREE.Group();
+    const t = new THREE.Mesh(tireGeo, tireMat); t.rotation.x = Math.PI / 2; grp.add(t);
+    const r = new THREE.Mesh(rimGeo, rimMat); r.rotation.x = Math.PI / 2; grp.add(r);
+    const hb = new THREE.Mesh(hubGeo, darkMat.clone()); hb.material.vertexColors = false; hb.rotation.x = Math.PI / 2; grp.add(hb);
+    for (let k = 0; k < 5; k++) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(.05, .36, .02), rimMat); sp.rotation.z = k / 5 * Math.PI;
+      sp.position.z = Math.sign(z) * .15; grp.add(sp);
+    }
+    grp.position.set(x, .38, z);
+    const p = addPart(shadow(grp), '바퀴', 220, 150, { wheelIdx: wi++, front: x > 0, side: Math.sign(z) });
+    c.wheels.push(p);
+  }
+
+  scene.add(G0);
+  rebuildHitMeshes(c);
+  return c;
+}
+
+function rebuildHitMeshes(c) {
+  c.hitMeshes.length = 0;
+  c.group.traverse(m => {
+    if (!m.isMesh) return;
+    const p = m.userData.part;
+    if (p && !p.alive) return;
+    c.hitMeshes.push(m);
+  });
+}
+
+function disposeObj(o) {
+  o.traverse(m => { if (m.isMesh && m.geometry && m.geometry !== shardGeo && m.geometry !== chipGeo) m.geometry.dispose(); });
+}
+
+// ---------------- 파편 물리 ----------------
+const debris = [];
+const _box = new THREE.Box3();
+function addDebris(obj, vel, ang, opts) {
+  const d = Object.assign({ obj, vel, ang, rest: false, restT: 0, small: false, r: .05, life: Infinity, age: 0, bounceSnd: 'clang' }, opts || {});
+  debris.push(d);
+  if (debris.length > 420) {
+    const idx = debris.findIndex(q => q.small);
+    if (idx >= 0) { const q = debris.splice(idx, 1)[0]; scene.remove(q.obj); }
+  }
+  return d;
+}
+function updateDebris(dt) {
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i], o = d.obj;
+    d.age += dt;
+    if (d.age > d.life) {
+      const k = 1 - (d.age - d.life) / .6;
+      if (k <= 0) { scene.remove(o); if (!d.small && !d.keepGeo) disposeObj(o); debris.splice(i, 1); continue; }
+      o.scale.setScalar(Math.max(.01, k) * (d.baseScale || 1));
+    }
+    if (d.rest) continue;
+    d.vel.y -= G * dt;
+    o.position.addScaledVector(d.vel, dt);
+    o.rotation.x += d.ang.x * dt; o.rotation.y += d.ang.y * dt; o.rotation.z += d.ang.z * dt;
+    let minY;
+    if (d.small) minY = o.position.y - d.r;
+    else { o.updateMatrixWorld(true); _box.setFromObject(o); minY = _box.min.y; }
+    if (minY < 0) {
+      o.position.y -= minY;
+      if (d.vel.y < 0) {
+        const imp = -d.vel.y;
+        if (imp > 2.5) {
+          if (d.bounceSnd === 'glass') { if (Math.random() < .15) sfx.tink(); }
+          else if (d.bounceSnd === 'thud') sfx.thud(Math.min(1, imp / 14));
+          else sfx.bounce(Math.min(1.2, imp / 8));
+          if (!d.small && imp > 4) emit(dust, o.position, 3, 1.5);
+        }
+        d.vel.y = -d.vel.y * (d.small ? .25 : .32);
+      }
+      d.vel.x *= .82; d.vel.z *= .82; d.ang.multiplyScalar(.72);
+      // 쓰러질 때 평평하게 눕도록 서서히 정렬
+      if (Math.abs(d.vel.y) < 1 && d.vel.x * d.vel.x + d.vel.z * d.vel.z < .1) {
+        d.restT += dt; if (d.restT > .35) d.rest = true;
+      }
+    }
+    // 작은 파편은 차 지붕/보닛 위에 얹힘
+    if (d.small && car && !car.dropping) {
+      _lp2.copy(o.position); car.group.worldToLocal(_lp2);
+      if (Math.abs(_lp2.x) < 2.3 && Math.abs(_lp2.z) < .95 && _lp2.y > .3) {
+        const top = (_lp2.x > -1.35 && _lp2.x < .85) ? 1.58 : 1.0;
+        if (_lp2.y < top + d.r && _lp2.y > top - .45) {
+          _lp2.y = top + d.r; car.group.localToWorld(_lp2); o.position.copy(_lp2);
+          if (d.vel.y < 0) d.vel.y = -d.vel.y * .2;
+          d.vel.x *= .85; d.vel.z *= .85; d.ang.multiplyScalar(.8);
+        }
+      }
+    }
+  }
+}
+const _lp2 = new THREE.Vector3();
+function clearDebris() {
+  for (const d of debris) { scene.remove(d.obj); if (!d.small && !d.keepGeo) disposeObj(d.obj); }
+  debris.length = 0;
+}
+
+// ---------------- 변형 (찌그러짐) ----------------
+const _inv = new THREE.Matrix4(), _lp = new THREE.Vector3(), _ld = new THREE.Vector3();
+function dentMesh(mesh, wp, wdir, strength, radius, maxD) {
+  _inv.copy(mesh.matrixWorld).invert();
+  _lp.copy(wp).applyMatrix4(_inv);
+  _ld.copy(wdir).transformDirection(_inv);
+  const geo = mesh.geometry, bs = geo.boundingSphere;
+  if (bs && bs.center.distanceTo(_lp) > bs.radius + radius) return false;
+  const pos = geo.attributes.position, a = pos.array, o = mesh.userData.orig, col = geo.attributes.color.array, seed = mesh.userData.seed;
+  const r2 = radius * radius;
+  let changed = false;
+  for (let i = 0, n = pos.count; i < n; i++) {
+    const ix = i * 3;
+    const dx = a[ix] - _lp.x, dy = a[ix + 1] - _lp.y, dz = a[ix + 2] - _lp.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > r2) continue;
+    const f = 1 - Math.sqrt(d2) / radius, ff = f * f * (3 - 2 * f);
+    const nn = .55 + .9 * hash(o[ix] * 13.13 + o[ix + 1] * 7.77 + o[ix + 2] * 3.31 + seed);
+    const s = strength * ff * nn;
+    a[ix] += _ld.x * s; a[ix + 1] += _ld.y * s; a[ix + 2] += _ld.z * s;
+    const ox = a[ix] - o[ix], oy = a[ix + 1] - o[ix + 1], oz = a[ix + 2] - o[ix + 2];
+    const L = Math.sqrt(ox * ox + oy * oy + oz * oz);
+    if (L > maxD) { const k = maxD / L; a[ix] = o[ix] + ox * k; a[ix + 1] = o[ix + 1] + oy * k; a[ix + 2] = o[ix + 2] + oz * k; }
+    const cc = Math.max(.3, col[ix] - ff * strength * 1.8 * nn);
+    col[ix] = col[ix + 1] = col[ix + 2] = cc;
+    changed = true;
+  }
+  if (changed) {
+    pos.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox();
+  }
+  return changed;
+}
+
+// ---------------- 게임 상태 ----------------
+let state = 'menu', score = 0, timeLeft = GAME_TIME, wrecks = 0, combo = 1, comboCount = 0, lastHitT = -9, gameT = 0;
+let tool = 0;
+const cooldown = [0, 0, 0];
+const TOOLS = [
+  { name: '망치', power: 36, radius: .55, dent: .12, cd: .17 },
+  { name: '벽돌', power: 75, radius: .7, dent: .18, cd: .33 },
+  { name: '철구', power: 300, radius: 1.4, dent: .45, cd: 1.1 },
+];
+let best = 0;
+try { best = parseInt(localStorage.getItem('carSmashBest') || '0', 10) || 0; } catch (e) { }
+let shake = 0;
+
+const fxEl = $('fx');
+const _pv = new THREE.Vector3();
+function floatText(txt, wp, cls) {
+  _pv.copy(wp).project(camera);
+  if (_pv.z > 1) return;
+  const el = document.createElement('div');
+  el.className = 'ft ' + (cls || '');
+  el.textContent = txt;
+  el.style.left = ((_pv.x * .5 + .5) * innerWidth + rand(-20, 20)) + 'px';
+  el.style.top = ((-_pv.y * .5 + .5) * innerHeight + rand(-10, 10)) + 'px';
+  fxEl.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+let bannerTimer = 0;
+function banner(html, dur) { const b = $('banner'); b.innerHTML = html; b.classList.add('show'); bannerTimer = dur || 1.6; }
+
+function addScore(pts, wp, label, cls) {
+  if (state !== 'play') return;
+  const p = Math.round(pts * combo);
+  score += p;
+  if (wp) floatText('+' + p + (label ? ' ' + label : ''), wp, cls);
+}
+
+// ---------------- 타격 처리 ----------------
+const _up = new THREE.Vector3(0, 1, 0);
+const _tmpV = new THREE.Vector3();
+function applyHit(point, dir, power, radius, dentStr, directObj) {
+  if (!car) return;
+  car.group.updateMatrixWorld(true);
+  const d = dir.clone().normalize();
+  // 콤보
+  if (gameT - lastHitT < 1.4) comboCount++; else comboCount = 0;
+  lastHitT = gameT;
+  combo = 1 + Math.min(4, Math.floor(comboCount / 4)) * .5;
+
+  // 1) 찌그러짐
+  const maxD = .65;
+  for (const m of car.deformables) {
+    const p = m.userData.part;
+    if (p && !p.alive) continue;
+    if (p && p.type === 'glass') dentMesh(m, point, d, dentStr * .5, radius * .8, .3);
+    else dentMesh(m, point, d, dentStr, radius, maxD);
+  }
+  // 2) 부품 손상
+  const directPart = directObj && directObj.userData.part;
+  let pts = power * .5;
+  for (const p of car.parts) {
+    if (!p.alive) continue;
+    _box.setFromObject(p.obj);
+    const dist = _box.distanceToPoint(point);
+    const rr = radius * 1.1;
+    if (dist > rr && p !== directPart) continue;
+    let dmg = power * (1 - Math.min(dist, rr) / rr) * (p === directPart ? 1.6 : 1);
+    if (p.type === 'glass') dmg *= 1.4;
+    if (dmg <= 0) continue;
+    p.hp -= dmg;
+    const c = _box.getCenter(_tmpV).clone();
+    if (p.type === 'glass') {
+      if (p.hp <= 0) shatterGlass(p, d);
+      else if (!p.cracked && p.hp < p.maxHp * .65) {
+        p.cracked = true; p.obj.material = crackedMat; sfx.crack(); addScore(20, c, '금!', 'glass');
+      }
+    } else if (p.hp <= 0) {
+      detachPart(p, d, power);
+    }
+  }
+  car.health = Math.max(0, car.health - power);
+  addScore(pts, point);
+
+  // 3) 이펙트 / 소리
+  emit(sparks, point, Math.min(60, 8 + power * .18 | 0), 4 + power * .02, d.clone().negate());
+  emit(dust, point, Math.min(20, 2 + power * .05 | 0), 1.2);
+  if (power > 50) {
+    const n = Math.min(10, power / 30 | 0);
+    for (let i = 0; i < n; i++) {
+      const ch = new THREE.Mesh(chipGeo, car.chipMat);
+      ch.position.copy(point).addScaledVector(d, -.05);
+      addDebris(ch, new THREE.Vector3(rand(-3, 3) - d.x * 3, rand(2, 6), rand(-3, 3) - d.z * 3),
+        new THREE.Vector3(rand(-15, 15), rand(-15, 15), rand(-15, 15)), { small: true, r: .02, life: rand(3, 5), bounceSnd: 'glass' });
+    }
+  }
+  if (power >= 200) { sfx.boom(); shake = Math.max(shake, .45); }
+  else if (power >= 60) { sfx.crunch(.9); sfx.clang(.5); shake = Math.max(shake, .14); }
+  else { sfx.crunch(.55); sfx.clang(.45); shake = Math.max(shake, .06); }
+
+  updateWreck();
+}
+
+function shatterGlass(p, d) {
+  p.alive = false;
+  p.obj.material = holeMat;
+  rebuildHitMeshes(car);
+  sfx.glass();
+  const mw = car.group.matrixWorld;
+  const cs = p.corners.map(q => new THREE.Vector3(...q).applyMatrix4(mw));
+  const center = cs.reduce((s, v) => s.add(v), new THREE.Vector3()).multiplyScalar(.25);
+  for (let i = 0; i < 26; i++) {
+    const u = Math.random(), v = Math.random();
+    const pA = cs[0].clone().lerp(cs[1], u), pB = cs[3].clone().lerp(cs[2], u);
+    const pos = pA.lerp(pB, v);
+    const s = new THREE.Mesh(shardGeo, shardMat);
+    s.position.copy(pos); s.scale.setScalar(rand(.5, 1.6));
+    s.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
+    const vel = d.clone().multiplyScalar(rand(1, 4)); vel.x += rand(-2, 2); vel.y += rand(0, 3); vel.z += rand(-2, 2);
+    addDebris(s, vel, new THREE.Vector3(rand(-20, 20), rand(-20, 20), rand(-20, 20)),
+      { small: true, r: .04, life: rand(4, 7), bounceSnd: 'glass', baseScale: s.scale.x });
+  }
+  addScore(p.points, center, '유리 박살!', 'glass');
+}
+
+function detachPart(p, d, power) {
+  p.alive = false;
+  const o = p.obj;
+  o.updateMatrixWorld(true);
+  scene.attach(o);
+  rebuildHitMeshes(car);
+  const v = d.clone().multiplyScalar(2 + power * .025);
+  v.x += rand(-1.5, 1.5); v.z += rand(-1.5, 1.5); v.y = Math.abs(v.y) + rand(2.5, 5);
+  // 바퀴는 바깥쪽으로 굴러 나감
+  if (p.wheelIdx !== undefined) { v.z += p.side * rand(2, 4); v.y += 1; }
+  addDebris(o, v, new THREE.Vector3(rand(-7, 7), rand(-7, 7), rand(-7, 7)), { bounceSnd: p.name === '바퀴' ? 'thud' : 'clang' });
+  sfx.partOff();
+  _box.setFromObject(o);
+  addScore(p.points, _box.getCenter(new THREE.Vector3()), p.name + ' 분리!', 'big');
+  emit(sparks, o.position, 25, 6);
+}
+
+function updateWreck() {
+  const total = car.parts.length;
+  const gone = car.parts.filter(p => !p.alive).length;
+  car.wreck = clamp((1 - car.health / car.maxHealth) * .6 + gone / total * .4, 0, 1);
+  if (!car.wrecked && car.wreck >= WRECK_GOAL && state === 'play') {
+    car.wrecked = true; wrecks++;
+    score += 500; timeLeft += 8;
+    banner('완파!<small>+500점 · +8초</small>', 2);
+    sfx.fanfare();
+    car.replaceAt = gameT + 2.4;
+  }
+}
+
+function spawnCar(drop) {
+  if (car) {
+    emit(dust, car.group.position.clone().setY(.8), 40, 3);
+    scene.remove(car.group); disposeObj(car.group); car.paint.dispose();
+    clearDebris();
+  }
+  carColorIdx = (carColorIdx + 1 + (Math.random() * 3 | 0)) % CAR_COLORS.length;
+  car = buildCar(CAR_COLORS[carColorIdx]);
+  car.group.rotation.y = rand(-.3, .3);
+  if (drop) { car.dropping = true; car.dropY = 9; car.dropV = 0; }
+  car.group.position.y = car.dropY;
+}
+
+// 바퀴가 빠지면 차가 기울어짐
+function updateCarPose(dt) {
+  if (!car) return;
+  if (car.dropping) {
+    car.dropV -= G * dt; car.dropY += car.dropV * dt;
+    if (car.dropY <= 0) {
+      car.dropY = 0;
+      if (car.dropV < -4) { sfx.thud(1.2); shake = Math.max(shake, .3); emit(dust, new THREE.Vector3(0, .2, 0), 30, 4); car.dropV = -car.dropV * .25; }
+      else { car.dropV = 0; car.dropping = false; }
+    }
+  }
+  const h = car.wheels.map(w => w.alive ? 0 : -.3);
+  const front = (h[0] + h[1]) / 2, rear = (h[2] + h[3]) / 2, left = (h[0] + h[2]) / 2, right = (h[1] + h[3]) / 2;
+  const tz = Math.atan((front - rear) / 2.84), tx = -Math.atan((right - left) / 1.72), ty = (h[0] + h[1] + h[2] + h[3]) / 4;
+  const k = 1 - Math.exp(-8 * dt);
+  car.tiltZ = lerp(car.tiltZ, tz, k); car.tiltX = lerp(car.tiltX, tx, k); car.tiltY = lerp(car.tiltY, ty, k);
+  car.group.rotation.z = car.tiltZ; car.group.rotation.x = car.tiltX;
+  car.group.position.y = car.dropY + car.tiltY;
+}
+
+// ---------------- 도구: 망치 ----------------
+const hammer = new THREE.Group();
+{
+  const inner = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.24, .24, .5), new THREE.MeshStandardMaterial({ color: 0x5a5f66, metalness: .85, roughness: .35 }));
+  head.position.set(0, 0, .0);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, 1.15, 10), new THREE.MeshStandardMaterial({ color: 0xc58a3d, roughness: .7 }));
+  handle.position.y = .58;
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .3, 10), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: .9 }));
+  grip.position.y = 1.0;
+  inner.add(head, handle, grip); inner.position.y = -1.1;
+  inner.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  hammer.add(inner);
+  hammer.visible = false; scene.add(hammer);
+}
+const HAMMER_FACE = new THREE.Vector3(0, -1.1, -.25);
+let swing = null;
+const _dummy = new THREE.Object3D();
+function startSwing(hitPoint, rayDir, onImpact) {
+  _dummy.position.set(0, 0, 0); _dummy.up.set(0, 1, 0);
+  _dummy.lookAt(rayDir.clone().negate());
+  const q = _dummy.quaternion.clone();
+  const off = HAMMER_FACE.clone().applyQuaternion(q);
+  hammer.position.copy(hitPoint).sub(off);
+  hammer.quaternion.copy(q);
+  hammer.visible = true;
+  swing = { t: 0, hitDone: false, onImpact };
+}
+function updateSwing(dt) {
+  if (!swing) return;
+  swing.t += dt;
+  const T = .08;
+  let th;
+  if (swing.t < T) { const u = swing.t / T; th = -1.5 * (1 - u * u); }
+  else {
+    if (!swing.hitDone) { swing.hitDone = true; swing.onImpact && swing.onImpact(); }
+    const u = (swing.t - T) / .16; th = -.7 * Math.min(1, u);
+    if (u >= 1) { hammer.visible = false; swing = null; return; }
+  }
+  // 피벗 기준 X축 회전 (쿼터니언에 로컬 회전 곱)
+  hammer.quaternion.copy(swing.baseQ || (swing.baseQ = hammer.quaternion.clone()));
+  hammer.rotateX(th);
+}
+
+// ---------------- 도구: 벽돌 / 철구 ----------------
+const projectiles = [];
+const brickGeo = new THREE.BoxGeometry(.34, .15, .17);
+const brickMat = new THREE.MeshStandardMaterial({ color: 0xa4482f, roughness: .9 });
+const ballGeo = new THREE.SphereGeometry(.62, 24, 16);
+const ballMat = new THREE.MeshStandardMaterial({ color: 0x2b2e33, metalness: .85, roughness: .3 });
+const chainMat = new THREE.LineBasicMaterial({ color: 0x333333 });
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false });
+const ringGeo = new THREE.RingGeometry(.55, .75, 32);
+const raycaster = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function throwBrick(target) {
+  const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+  const right = new THREE.Vector3().crossVectors(camDir, _up).normalize();
+  const start = camera.position.clone().addScaledVector(right, .35).add(new THREE.Vector3(0, -.45, 0)).addScaledVector(camDir, .6);
+  const dv = target.clone().sub(start);
+  const speed = 24, t = Math.max(.12, dv.length() / speed);
+  const vel = dv.multiplyScalar(1 / t); vel.y += .5 * G * t;
+  const m = new THREE.Mesh(brickGeo, brickMat); m.castShadow = true;
+  m.position.copy(start); m.rotation.set(rand(0, 3), rand(0, 3), 0);
+  scene.add(m);
+  projectiles.push({ mesh: m, vel, ang: new THREE.Vector3(rand(-12, 12), rand(-12, 12), rand(-12, 12)), type: 1, rad: .12, prev: start.clone() });
+  sfx.whoosh();
+}
+function dropBall(target) {
+  const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true;
+  const start = target.clone(); start.y = 11;
+  m.position.copy(start); scene.add(m);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([start.clone(), start.clone().setY(40)]);
+  const line = new THREE.Line(lineGeo, chainMat); scene.add(line);
+  const ring = new THREE.Mesh(ringGeo, ringMat.clone()); ring.rotation.x = -Math.PI / 2;
+  ring.position.set(target.x, .02, target.z); scene.add(ring);
+  projectiles.push({ mesh: m, vel: new THREE.Vector3(0, -6, 0), ang: new THREE.Vector3(), type: 2, rad: .62, prev: start.clone(), line, ring });
+  sfx.whoosh();
+}
+const _dir = new THREE.Vector3();
+function updateProjectiles(dt) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const pr = projectiles[i], m = pr.mesh;
+    pr.prev.copy(m.position);
+    pr.vel.y -= G * dt;
+    m.position.addScaledVector(pr.vel, dt);
+    m.rotation.x += pr.ang.x * dt; m.rotation.y += pr.ang.y * dt; m.rotation.z += pr.ang.z * dt;
+    if (pr.line) {
+      const a = pr.line.geometry.attributes.position.array; a[0] = m.position.x; a[1] = m.position.y + pr.rad; a[2] = m.position.z;
+      pr.line.geometry.attributes.position.needsUpdate = true;
+      pr.ring.material.opacity = .4 + .4 * Math.sin(gameT * 20);
+    }
+    let hit = null;
+    if (car && car.hitMeshes.length) {
+      _dir.copy(m.position).sub(pr.prev); const len = _dir.length();
+      if (len > 0) {
+        _dir.multiplyScalar(1 / len);
+        raycaster.set(pr.prev, _dir); raycaster.near = 0; raycaster.far = len + pr.rad;
+        const hs = raycaster.intersectObjects(car.hitMeshes, false);
+        if (hs.length) hit = hs[0];
+      }
+    }
+    const finish = () => {
+      projectiles.splice(i, 1);
+      if (pr.line) { scene.remove(pr.line); pr.line.geometry.dispose(); scene.remove(pr.ring); pr.ring.material.dispose(); }
+    };
+    if (hit) {
+      const speed = pr.vel.length();
+      const T = TOOLS[pr.type];
+      const pw = T.power * clamp(speed / (pr.type === 1 ? 22 : 15), .5, 1.4);
+      m.position.copy(hit.point).addScaledVector(_dir, -pr.rad * .9);
+      applyHit(hit.point, pr.vel, pw, T.radius * (pr.type === 2 ? 1 : 1), T.dent * clamp(speed / 20, .6, 1.3), hit.object);
+      // 튕겨 나감
+      const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : _up.clone();
+      const v = pr.vel.clone().reflect(n).multiplyScalar(pr.type === 2 ? .22 : .3);
+      v.y = Math.abs(v.y) + (pr.type === 2 ? 2 : 1.5);
+      finish();
+      addDebris(m, v, pr.ang.clone().multiplyScalar(.5), { small: true, r: pr.rad * (pr.type === 1 ? .6 : 1), life: pr.type === 2 ? 2.5 : 4, bounceSnd: pr.type === 2 ? 'thud' : 'clang', keepGeo: true });
+      continue;
+    }
+    if (m.position.y - pr.rad * (pr.type === 1 ? .5 : 1) < 0) {
+      m.position.y = pr.rad * (pr.type === 1 ? .5 : 1);
+      const imp = -pr.vel.y;
+      if (pr.type === 2) { sfx.thud(1.2); shake = Math.max(shake, .25); emit(dust, m.position, 25, 4); }
+      else sfx.bounce(.8);
+      const v = pr.vel.clone(); v.y = imp * .3; v.x *= .5; v.z *= .5;
+      finish();
+      addDebris(m, v, pr.ang.clone().multiplyScalar(.4), { small: true, r: pr.rad * (pr.type === 1 ? .5 : 1), life: pr.type === 2 ? 2 : 4, bounceSnd: pr.type === 2 ? 'thud' : 'clang', keepGeo: true });
+      continue;
+    }
+    if (m.position.length() > 120) { scene.remove(m); finish(); }
+  }
+}
+
+// ---------------- 입력 / 공격 ----------------
+const ndc = new THREE.Vector2();
+function pickAt(sx, sy) {
+  ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  raycaster.near = 0; raycaster.far = 200;
+  const targets = car ? car.hitMeshes.slice() : [];
+  for (const d of debris) if (!d.small) d.obj.traverse(m => { if (m.isMesh) targets.push(m); });
+  const hs = raycaster.intersectObjects(targets, false);
+  return hs[0] || null;
+}
+function findDebris(obj) {
+  return debris.find(d => { let f = false; d.obj.traverse(m => { if (m === obj) f = true; }); return f; });
+}
+function doAction(sx, sy) {
+  if (state !== 'play') return;
+  if (cooldown[tool] > 0) return;
+  const T = TOOLS[tool];
+  const hit = pickAt(sx, sy);
+  const isCar = hit && car && car.hitMeshes.includes(hit.object);
+  let target = null;
+  if (hit) target = hit.point.clone();
+  else {
+    const p = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(groundPlane, p) && p.length() < 60) target = p;
+    else target = raycaster.ray.at(30, new THREE.Vector3());
+  }
+  cooldown[tool] = T.cd;
+  if (tool === 0) {
+    const rd = raycaster.ray.direction.clone();
+    if (hit && hit.distance < 22) {
+      startSwing(hit.point, rd, () => {
+        if (isCar) applyHit(hit.point, rd, T.power, T.radius, T.dent, hit.object);
+        else {
+          const d = findDebris(hit.object);
+          if (d) {
+            d.rest = false; d.restT = 0;
+            d.vel.add(rd.clone().multiplyScalar(6)).add(new THREE.Vector3(0, 5, 0));
+            d.ang.set(rand(-8, 8), rand(-8, 8), rand(-8, 8));
+            sfx.clang(.6); emit(sparks, hit.point, 12, 4); addScore(10, hit.point);
+          }
+        }
+      });
+    } else {
+      sfx.whoosh();
+      if (target && target.y < .1 && target.length() < 30) { startSwing(target, rd, () => { sfx.thud(.4); emit(dust, target, 6, 1.5); }); }
+    }
+  } else if (tool === 1) {
+    throwBrick(target);
+  } else {
+    target.y = 0;
+    dropBall(target);
+  }
+}
+
+function setTool(t) {
+  if (t === tool) return;
+  tool = t; sfx.select();
+  document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', +b.dataset.t === t));
+}
+document.querySelectorAll('.tool').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); initAudio(); setTool(+b.dataset.t); });
+});
+
+// 카메라 궤도
+const cam = { theta: .75, phi: 1.12, dist: 9, target: new THREE.Vector3(0, .9, 0) };
+const pointers = new Map();
+let mouseHeld = false, mouseOrbit = false, lastMouse = { x: innerWidth / 2, y: innerHeight / 2 }, pinchD = 0, touchDragging = false, touchStart = null;
+function orbit(dx, dy) { cam.theta -= dx * .008; cam.phi = clamp(cam.phi - dy * .006, .35, 1.45); }
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  initAudio();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (e.pointerType === 'mouse') {
+    lastMouse = { x: e.clientX, y: e.clientY };
+    if (e.button === 0) { mouseHeld = true; doAction(e.clientX, e.clientY); }
+    else mouseOrbit = true;
+  } else {
+    if (pointers.size === 1) { touchDragging = false; touchStart = { x: e.clientX, y: e.clientY }; }
+    if (pointers.size === 2) {
+      touchDragging = true;
+      const [a, b] = [...pointers.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  const prev = pointers.get(e.pointerId);
+  if (e.pointerType === 'mouse') {
+    lastMouse = { x: e.clientX, y: e.clientY };
+    if (mouseOrbit && prev) orbit(e.clientX - prev.x, e.clientY - prev.y);
+    if (prev) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    return;
+  }
+  if (!prev) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    if (touchStart && Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y) > 10) touchDragging = true;
+    if (touchDragging) orbit(e.clientX - prev.x, e.clientY - prev.y);
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchD > 0) cam.dist = clamp(cam.dist * pinchD / d, 4, 16);
+    pinchD = d;
+  }
+});
+function endPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (e.pointerType === 'mouse') { if (e.button === 0) mouseHeld = false; else mouseOrbit = false; if (!e.buttons) { mouseHeld = false; mouseOrbit = false; } return; }
+  if (e.type === 'pointerup' && pointers.size === 0 && !touchDragging) doAction(e.clientX, e.clientY);
+  if (pointers.size < 2) pinchD = 0;
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * (1 + e.deltaY * .001), 4, 16); }, { passive: false });
+
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.repeat && !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) { if (e.code === 'Space') e.preventDefault(); return; }
+  keys[e.code] = true;
+  if (e.code === 'Digit1' || e.code === 'Numpad1') setTool(0);
+  if (e.code === 'Digit2' || e.code === 'Numpad2') setTool(1);
+  if (e.code === 'Digit3' || e.code === 'Numpad3') setTool(2);
+  if (e.code === 'KeyR') startGame();
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (state === 'play') { initAudio(); keys.fire = true; doAction(lastMouse.x, lastMouse.y); }
+    else startGame();
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space' || e.code === 'Enter') keys.fire = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseHeld = false; mouseOrbit = false; });
+
+// ---------------- 게임 흐름 ----------------
+function startGame() {
+  initAudio();
+  score = 0; timeLeft = GAME_TIME; wrecks = 0; combo = 1; comboCount = 0; lastHitT = -9;
+  cooldown.fill(0);
+  cam.dist = 9; cam.phi = 1.12;
+  for (const pr of projectiles) { scene.remove(pr.mesh); if (pr.line) { scene.remove(pr.line); scene.remove(pr.ring); } }
+  projectiles.length = 0;
+  spawnCar(true);
+  state = 'play';
+  $('startOv').classList.add('hide'); $('overOv').classList.add('hide');
+  banner('부숴라!', 1.1);
+  lastTickSec = 99;
+}
+function endGame() {
+  state = 'over'; mouseHeld = false;
+  let nb = false;
+  if (score > best) { best = score; nb = true; try { localStorage.setItem('carSmashBest', String(best)); } catch (e) { } }
+  $('finalScore').textContent = score.toLocaleString('ko-KR');
+  $('finalInfo').textContent = `폐차 ${wrecks}대 · 최고 기록 ${best.toLocaleString('ko-KR')}점`;
+  $('newBest').textContent = nb ? '🏆 새 최고 기록!' : '';
+  $('overOv').classList.remove('hide');
+  sfx.over();
+}
+$('startBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', startGame);
+
+// ---------------- HUD ----------------
+const elScore = $('score'), elCombo = $('combo'), elTime = $('time'), elBest = $('best'), elWrecks = $('wrecks'), elPct = $('wreckPct'), elBar = $('barFill');
+const cdEls = [...document.querySelectorAll('.tool .cd')];
+let lastTickSec = 99;
+function updateHUD() {
+  elScore.textContent = score.toLocaleString('ko-KR');
+  elCombo.textContent = combo > 1 && gameT - lastHitT < 1.4 ? `콤보 x${combo.toFixed(1)}` : '';
+  const tl = Math.max(0, Math.ceil(timeLeft));
+  elTime.textContent = tl;
+  elTime.classList.toggle('low', state === 'play' && timeLeft <= 10);
+  elBest.textContent = best.toLocaleString('ko-KR');
+  elWrecks.textContent = wrecks;
+  const w = car ? Math.round(car.wreck * 100 / WRECK_GOAL) : 0;
+  elPct.textContent = Math.min(100, w) + '%';
+  elBar.style.width = Math.min(100, w) + '%';
+  cdEls.forEach((el, i) => { el.style.height = (clamp(cooldown[i] / TOOLS[i].cd, 0, 1) * 100) + '%'; });
+}
+
+// ---------------- 메인 루프 ----------------
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < .8 ? 62 : 50;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+spawnCar(false);
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  gameT += dt;
+
+  if (state === 'play') {
+    timeLeft -= dt;
+    const sec = Math.ceil(timeLeft);
+    if (sec <= 5 && sec >= 1 && sec !== lastTickSec) { lastTickSec = sec; sfx.tick(); }
+    if (timeLeft <= 0) { timeLeft = 0; endGame(); }
+    for (let i = 0; i < 3; i++) cooldown[i] = Math.max(0, cooldown[i] - dt);
+    if ((mouseHeld || keys.fire) && cooldown[tool] <= 0) doAction(lastMouse.x, lastMouse.y);
+    if (car && car.replaceAt && gameT >= car.replaceAt) spawnCar(true);
+  } else if (state === 'menu') {
+    cam.theta += dt * .25;
+  }
+  // 키보드 카메라
+  const kr = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+  cam.theta += kr * 1.8 * dt;
+  const kz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  cam.dist = clamp(cam.dist * (1 + kz * 1.2 * dt), 4, 16);
+  if (keys.KeyQ) cam.phi = clamp(cam.phi - dt, .35, 1.45);
+  if (keys.KeyE) cam.phi = clamp(cam.phi + dt, .35, 1.45);
+
+  updateCarPose(dt);
+  updateSwing(dt);
+  updateProjectiles(dt);
+  updateDebris(dt);
+  updateParticles(sparks, dt);
+  updateParticles(dust, dt);
+
+  const sp = Math.sin(cam.phi);
+  camera.position.set(cam.target.x + cam.dist * sp * Math.sin(cam.theta), cam.target.y + cam.dist * Math.cos(cam.phi), cam.target.z + cam.dist * sp * Math.cos(cam.theta));
+  camera.lookAt(cam.target);
+  if (shake > 0) {
+    camera.position.x += rand(-1, 1) * shake * .5; camera.position.y += rand(-1, 1) * shake * .5; camera.position.z += rand(-1, 1) * shake * .5;
+    shake = Math.max(0, shake - dt * 1.6);
+  }
+  if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').classList.remove('show'); }
+
+  updateHUD();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+
+// 디버그/테스트용 (콘솔에서 상태 확인)
+window.__carSmash = {
+  get state() { return state; }, get score() { return score; }, get car() { return car; }, get debris() { return debris.length; },
+  hitCenter(t) { setTool(t || 0); doAction(innerWidth / 2, innerHeight / 2); },
+};
+})();
+</script>
+</body>
+</html>
